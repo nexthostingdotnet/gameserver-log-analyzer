@@ -1,0 +1,124 @@
+#!/usr/bin/env php
+<?php
+declare(strict_types=1);
+
+/*
+ * gameserver-log-analyzer – reads a game server log and explains what went wrong.
+ *
+ *   gameserver-log-analyzer latest.log
+ *   cat console.log | gameserver-log-analyzer -
+ *   gameserver-log-analyzer --game=gmod --json console.log
+ *   gameserver-log-analyzer --mask console.log > safe-to-share.log
+ *
+ * Options:
+ *   --game=<gmod|minecraft|rust|fivem|source>   skip detection
+ *   --json                                     print the full result as JSON
+ *   --mask                                     print the log with IPs, Steam IDs, e-mails and secrets removed
+ *   --keep-ip=<ip>                             keep this address readable when masking (repeatable)
+ *   --no-color                                 plain output
+ *   -h, --help
+ *
+ * Exit code: 0 = no errors found, 1 = errors found, 2 = usage problem.
+ */
+
+use Nexthosting\LogAnalyzer\Analyzer;
+use Nexthosting\LogAnalyzer\Hints;
+use Nexthosting\LogAnalyzer\Masker;
+
+foreach ([__DIR__ . '/../vendor/autoload.php', __DIR__ . '/../../../autoload.php'] as $autoload) {
+    if (is_file($autoload)) {
+        require $autoload;
+        break;
+    }
+}
+if (!class_exists(Analyzer::class)) {
+    require __DIR__ . '/../src/Analyzer.php';
+    require __DIR__ . '/../src/Masker.php';
+    require __DIR__ . '/../src/Hints.php';
+}
+
+$opts = ['game' => '', 'json' => false, 'mask' => false, 'keep' => [], 'color' => true, 'file' => null];
+foreach (array_slice($argv, 1) as $arg) {
+    if ($arg === '-h' || $arg === '--help') {
+        fwrite(STDOUT, "Usage: gameserver-log-analyzer [--game=gmod|minecraft|rust|fivem|source] [--json] [--mask] [--keep-ip=IP] [--no-color] <file|->\n");
+        exit(0);
+    } elseif (str_starts_with($arg, '--game=')) {
+        $opts['game'] = substr($arg, 7);
+    } elseif ($arg === '--json') {
+        $opts['json'] = true;
+    } elseif ($arg === '--mask') {
+        $opts['mask'] = true;
+    } elseif (str_starts_with($arg, '--keep-ip=')) {
+        $opts['keep'][] = substr($arg, 10);
+    } elseif ($arg === '--no-color') {
+        $opts['color'] = false;
+    } elseif ($opts['file'] === null && ($arg === '-' || !str_starts_with($arg, '--'))) {
+        $opts['file'] = $arg;
+    } else {
+        fwrite(STDERR, "Unknown option: $arg (see --help)\n");
+        exit(2);
+    }
+}
+if ($opts['file'] === null) {
+    fwrite(STDERR, "Give a log file or - for standard input (see --help)\n");
+    exit(2);
+}
+$text = $opts['file'] === '-' ? stream_get_contents(STDIN) : @file_get_contents($opts['file']);
+if (!is_string($text)) {
+    fwrite(STDERR, "Cannot read {$opts['file']}\n");
+    exit(2);
+}
+$text = str_replace(["\r\n", "\r"], "\n", $text);
+
+if ($opts['mask']) {
+    fwrite(STDOUT, (new Masker($opts['keep']))->mask($text));
+    exit(0);
+}
+
+$result = (new Analyzer())->analyze($text, $opts['game']);
+$errors = count(array_filter($result['findings'], static fn (array $f): bool => $f['level'] === 'error'));
+
+if ($opts['json']) {
+    foreach ($result['findings'] as &$f) {
+        $f['title'] = Hints::title($f);
+        $f['text'] = Hints::text($f);
+        $f['guide'] = Hints::guide($f);
+    }
+    unset($f);
+    unset($result['classes']);
+    fwrite(STDOUT, json_encode($result, JSON_PRETTY_PRINT | JSON_UNESCAPED_SLASHES | JSON_UNESCAPED_UNICODE) . "\n");
+    exit($errors > 0 ? 1 : 0);
+}
+
+$tty = $opts['color'] && function_exists('stream_isatty') && stream_isatty(STDOUT) && getenv('NO_COLOR') === false;
+$c = static fn (string $code, string $s): string => $tty ? "\033[{$code}m{$s}\033[0m" : $s;
+$label = ['error' => $c('1;31', 'ERROR'), 'warn' => $c('1;33', 'WARN '), 'info' => $c('1;36', 'INFO ')];
+
+$game = Analyzer::GAMES[$result['game']] ?? '';
+$n = $result['counts'];
+fwrite(STDOUT, ($game !== '' ? $game : 'Unknown game') . ' log · ' . array_sum($n) . " lines · {$n['e']} error, {$n['w']} warning, {$n['p']} player lines\n");
+foreach ($result['facts'] as $k => $v) {
+    fwrite(STDOUT, $c('2', '  ' . $k . ': ' . (is_array($v) ? implode(', ', $v) : (string) $v)) . "\n");
+}
+fwrite(STDOUT, "\n");
+if ($result['findings'] === []) {
+    fwrite(STDOUT, "No known problems found.\n");
+}
+foreach ($result['findings'] as $f) {
+    $lines = $f['lines'];
+    $where = 'line ' . implode(', ', array_slice($lines, 0, 8)) . (count($lines) > 8 ? ' …' : '');
+    fwrite(STDOUT, $label[$f['level']] . ' ' . $c('1', Hints::title($f)) . ($f['count'] > 1 ? ' ×' . $f['count'] : '') . $c('2', '  (' . $where . ')') . "\n");
+    if (($f['params']['path'] ?? '') !== '') {
+        fwrite(STDOUT, '      ' . $f['params']['path'] . (($f['params']['message'] ?? '') !== '' ? ': ' . $f['params']['message'] : '') . "\n");
+    }
+    $text = Hints::text($f);
+    if ($text !== '') {
+        fwrite(STDOUT, '      ' . wordwrap($text, 100, "\n      ") . "\n");
+    }
+    if (($g = Hints::guide($f)) !== null) {
+        fwrite(STDOUT, '      ' . $c('34', $g) . "\n");
+    }
+    fwrite(STDOUT, "\n");
+}
+fwrite(STDOUT, $c('2', 'Share the log with a readable analysis: https://logs.nexthosting.app') . "\n");
+exit($errors > 0 ? 1 : 0);
