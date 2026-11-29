@@ -1,0 +1,13 @@
+{
+    "name": "nexthosting/gameserver-log-analyzer",
+    "description": "Finds the cause of crashes and errors in Garry's Mod, Minecraft, FiveM, Rust and Source server logs, and removes personal data before sharing.",
+    "type": "library",
+    "license": "MIT",
+    "keywords": ["gameserver", "garrys-mod", "gmod", "minecraft", "fivem", "rust", "log", "crash", "log-analyzer", "lua"],
+    "homepage": "https://logs.nexthosting.app",
+    "authors": [{"name": "Nexthosting", "homepage": "https://nexthosting.net"}],
+    "require": {"php": ">=8.1", "ext-mbstring": "*"},
+    "autoload": {"psr-4": {"Nexthosting\LogAnalyzer\\": "src/"}},
+    "bin": ["bin/gameserver-log-analyzer"],
+    "scripts": {"test": "php tests/run.php"}
+}
