@@ -1,0 +1,10 @@
+[14:02:11] [Server thread/INFO]: Starting minecraft server version 1.21.1
+[14:02:11] [Server thread/INFO]: Loading properties
+[14:02:19] [Server thread/INFO]: Preparing level "world"
+[14:02:31] [Server thread/INFO]: Done (19.412s)! For help, type "help"
+[14:37:52] [Server thread/WARN]: Can't keep up! Is the server overloaded? Running 4120ms or 82 ticks behind
+[14:38:40] [Server thread/ERROR]: Encountered an unexpected exception
+java.lang.OutOfMemoryError: Java heap space
+	at java.base/java.util.Arrays.copyOf(Arrays.java:3537)
+	at net.minecraft.world.level.chunk.storage.RegionFile.write(RegionFile.java:220)
+[14:38:41] [Server thread/INFO]: Stopping server

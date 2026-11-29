@@ -1,0 +1,6 @@
+Loading gamemode darkrp
+[DarkRP] Loaded 34 jobs, 18 shipments, 6 categories
+[ERROR] addons/vehicle_shop/lua/vshop/sv_spawn.lua:58: attempt to index a nil value
+  1. SpawnCar - addons/vehicle_shop/lua/vshop/sv_spawn.lua:58
+   2. func - addons/vehicle_shop/lua/vshop/sv_net.lua:21
+    3. unknown - lua/includes/extensions/net.lua:38

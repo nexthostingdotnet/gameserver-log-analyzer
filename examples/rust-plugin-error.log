@@ -1,0 +1,4 @@
+RustDedicated 2026.11.06 (2614) Server startup complete
+[Oxide] 18:04 [Info] Loaded plugin Kits v4.4.2 by devalpha
+[Oxide] 18:04 [Error] Error while compiling: BetterChat.cs(212,34): error CS1061: Type `BasePlayer' does not contain a definition for `IPlayerName'
+[Oxide] 18:04 [Info] Loaded plugin Vanish v1.8.6 by devbeta

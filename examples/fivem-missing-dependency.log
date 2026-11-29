@@ -1,0 +1,4 @@
+[    c-scripting-core] Creating script environments for oxmysql
+[           resources] Started resource oxmysql
+[           resources] Could not find dependency ox_lib for resource ox_inventory.
+[           resources] Couldn't start resource ox_inventory.
